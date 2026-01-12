@@ -16,14 +16,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
-ENV PATH="/root/.cargo/bin:$PATH"
+# Install uv
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 # Set working directory
 WORKDIR /app
 
 # Copy dependency files first for caching
 COPY pyproject.toml uv.lock ./
+
+# Copy the rest of the application
+COPY . .
+
+# Update PATH to include the virtual environment
+ENV PATH="/app/.venv/bin:$PATH"
+
 
 # Install dependencies
 # We use --system to install into the system python environment inside the container
@@ -32,14 +39,8 @@ COPY pyproject.toml uv.lock ./
 # However, we need to make sure the PATH includes it.
 RUN uv sync --extra gpu --frozen
 
-# Copy the rest of the application
-COPY . .
-
 # Expose the port
 EXPOSE 8000
-
-# Update PATH to include the virtual environment
-ENV PATH="/app/.venv/bin:$PATH"
 
 # Command to run the application
 CMD ["uv", "run", "uvicorn", "server.main:app", "--host", "0.0.0.0", "--port", "8000"]
