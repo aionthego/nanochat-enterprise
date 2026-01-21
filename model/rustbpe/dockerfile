@@ -1,0 +1,36 @@
+# Build stage
+FROM ghcr.io/pyo3/maturin:v1.7.1 AS builder
+
+# We need to copy everything to build the crate
+WORKDIR /app
+COPY . .
+
+# Build the wheel
+# --release for optimization
+# --strip to reduce size
+# -o /dist to output the wheel to a specific directory
+RUN maturin build --release --strip -o /dist
+
+# Runtime stage
+FROM python:3.10-slim
+
+WORKDIR /app
+
+# Copy the built wheel from the builder stage
+COPY --from=builder /dist /dist
+
+# Install the wheel and other dependencies
+# We use a glob pattern for the wheel because the name includes the version/platform
+RUN pip install /dist/*.whl fastapi uvicorn
+
+# Copy the server script
+COPY server.py .
+
+# Environment variables
+ENV PYTHONUNBUFFERED=1
+
+# Expose the port defined in docker-compose
+EXPOSE 8005
+
+# Run the server
+CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8005"]

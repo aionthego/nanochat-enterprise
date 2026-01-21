@@ -1,0 +1,20 @@
+
+# Ignore git files
+.git
+.gitignore
+
+# Ignore local python environments
+.venv
+venv
+ENV
+env
+
+# Ignore python cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+
+# Ignore local data/env that might conflict (optional, but safe)
+.env
+data

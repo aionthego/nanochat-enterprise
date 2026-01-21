@@ -37,7 +37,7 @@ ENV PATH="/app/.venv/bin:$PATH"
 # or we can let uv manage a venv. Since it's a container, system is fine often, 
 # but uv recommends venvs. Let's use uv's default behavior which creates a .venv.
 # However, we need to make sure the PATH includes it.
-RUN uv sync --extra gpu --frozen
+# RUN uv sync --extra cpu --frozen
 
 # Expose the port
 EXPOSE 8000

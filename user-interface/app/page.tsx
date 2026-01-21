@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8004";
 
 type Job = {
   id: string;
@@ -71,7 +71,7 @@ export default function Home() {
     <main className="min-h-screen bg-gray-900 text-white p-8">
       <div className="max-w-6xl mx-auto">
         <h1 className="text-4xl font-bold mb-8 bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">
-          Nanochat Enterprise
+          nanochat enterprise
         </h1>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">

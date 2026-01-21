@@ -1,0 +1,14 @@
+[project]
+name = "source-of-truth"
+version = "0.1.0"
+description = "Source of Truth is the datasets for training and evaluating the model. This part fetches and processes the datasets."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.104.1",
+    "datasets>=2.18.0",
+    "huggingface_hub>=0.20.0",
+    "pandas>=2.2.0",
+    "tqdm>=4.66.0",
+    "uvicorn>=0.36.0"
+]
