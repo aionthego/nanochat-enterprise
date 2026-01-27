@@ -1,10 +1,10 @@
 services:
-  source-of-truth:
+  model-training:
     build:
-      context: ./source-of-truth
+      context: ./model
       dockerfile: dockerfile
     ports:
-      - "8004:8004"
+      - "8000:8000"
     volumes:
       - ./data:/data
       - ./.env:/app/.env
@@ -33,100 +33,11 @@ services:
     #     - NPROC_PER_NODE=8
     #   restart: unless-stopped
 
-    # pretraining:
-    #   build:
-    #     context: ./model/pretraining
-    #     dockerfile: dockerfile
-    #   ports:
-    #     - "8003:8003"
-    #   volumes:
-    #     - ./data:/data
-    #     - ./.env:/app/.env
-    #   # deploy:
-    #   #   resources:
-    #   #     reservations:
-    #   #       devices:
-    #   #         - driver: nvidia
-    #   #           count: all
-    #   #           capabilities: [ gpu ]
-    #   environment:
-    #     - NANOCHAT_BASE_DIR=/data
-    #     - NPROC_PER_NODE=8
-    #   restart: unless-stopped
-    #   depends_on:
-    #     - source-of-truth
-    # midtraining:
-    #   build:
-    #     context: ./model/midtraining
-    #     dockerfile: dockerfile
-    #   ports:
-    #     - "8002:8002"
-    #   volumes:
-    #     - ./data:/data
-    #     - ./.env:/app/.env
-    #   # deploy:
-    #   #   resources:
-    #   #     reservations:
-    #   #       devices:
-    #   #         - driver: nvidia
-    #   #           count: all
-    #   #           capabilities: [ gpu ]
-    #   environment:
-    #     - NANOCHAT_BASE_DIR=/data
-    #     - NPROC_PER_NODE=8
-    #   restart: unless-stopped
-    #   depends_on:
-    #     - pretraining
-    # sft:
-    #   build:
-    #     context: ./model/sft
-    #     dockerfile: dockerfile
-    #   ports:
-    #     - "8001:8001"
-    #   volumes:
-    #     - ./data:/data
-    #     - ./.env:/app/.env
-    #   # deploy:
-    #   #   resources:
-    #   #     reservations:
-    #   #       devices:
-    #   #         - driver: nvidia
-    #   #           count: all
-    #   #           capabilities: [ gpu ]
-    #   environment:
-    #     - NANOCHAT_BASE_DIR=/data
-    #     - NPROC_PER_NODE=8
-    #   restart: unless-stopped
-    #   depends_on:
-    #     - midtraining
-    # reinforced:
-    #   build:
-    #     context: ./model/reinforced
-    #     dockerfile: dockerfile
-    #   ports:
-    #     - "8000:8000"
-    #   volumes:
-    #     - ./data:/data
-    #     - ./.env:/app/.env
-    #   # deploy:
-    #   #   resources:
-    #   #     reservations:
-    #   #       devices:
-    #   #         - driver: nvidia
-    #   #           count: all
-    #   #           capabilities: [ gpu ]
-    #   environment:
-    #     - NANOCHAT_BASE_DIR=/data
-    #     - NPROC_PER_NODE=8
-    #   restart: unless-stopped
-    #   depends_on:
-    #     - sft
-
   user-interface:
     build: ./user-interface
     ports:
       - "3000:3000"
-    #  environment:
-    #  - NEXT_PUBLIC_API_URL=http://localhost:8004
-    # depends_on:
-    #   - reinforced
+    environment:
+      - API_URL=http://localhost:8000
+    depends_on:
+      - model-training

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8004";
+const API_URL = process.env.API_URL || "http://localhost:8000";
 
 type Job = {
   id: string;
@@ -87,6 +87,11 @@ export default function Home() {
               <ActionButton
                 label="Train Tokenizer"
                 onClick={() => triggerJob("/jobs/tokenizer", "Tokenizer")}
+                loading={loading}
+              />
+              <ActionButton
+                label="Evaluate Tokenizer"
+                onClick={() => triggerJob("/jobs/tokenizereval", "Evaluator")}
                 loading={loading}
               />
               <ActionButton
