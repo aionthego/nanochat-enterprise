@@ -17,10 +17,13 @@ parser = argparse.ArgumentParser(description='Train a BPE tokenizer')
 parser.add_argument('--max_chars', type=int, default=10_000_000_000, help='Maximum characters to train on (default: 10B)')
 parser.add_argument('--doc_cap', type=int, default=10_000, help='Maximum characters per document (default: 10,000)')
 parser.add_argument('--vocab_size', type=int, default=32768, help='Vocabulary size (default: 32768 = 2^15)')
+parser.add_argument('--input_file', type=str, default=None, help='Path to a local text file to train from (e.g. data/tinyshakespeare/input.txt)')
 args = parser.parse_args()
 print(f"max_chars: {args.max_chars:,}")
 print(f"doc_cap: {args.doc_cap:,}")
 print(f"vocab_size: {args.vocab_size:,}")
+if args.input_file:
+    print(f"input_file: {args.input_file}")
 base_dir = get_base_dir()
 
 # -----------------------------------------------------------------------------
@@ -33,20 +36,31 @@ def text_iterator():
     3) Break when we've seen args.max_chars characters
     """
     nchars = 0
-    for batch in parquets_iter_batched(split="train"):
-        for doc in batch:
-            doc_text = doc
-            if len(doc_text) > args.doc_cap:
-                doc_text = doc_text[:args.doc_cap]
+    
+    if args.input_file:
+        # Read from a local text file (relative to base_dir)
+        input_path = os.path.join(base_dir, args.input_file)
+        with open(input_path, "r", encoding="utf-8") as f:
+            text = f.read()
+        # Split into chunks of doc_cap size
+        for i in range(0, len(text), args.doc_cap):
+            doc_text = text[i:i + args.doc_cap]
             nchars += len(doc_text)
             yield doc_text
             if nchars > args.max_chars:
                 return
+    else:
+        # Use parquet data
+        for batch in parquets_iter_batched(split="train"):
+            for doc in batch:
+                doc_text = doc
+                if len(doc_text) > args.doc_cap:
+                    doc_text = doc_text[:args.doc_cap]
+                nchars += len(doc_text)
+                yield doc_text
+                if nchars > args.max_chars:
+                    return
 text_iter = text_iterator()
-# -----------------------------------------------------------------------------
-# Save the text to disk
-text_dir = os.path.join(base_dir, "text")
-text_iter.save(text_dir)
 # -----------------------------------------------------------------------------
 # Train the tokenizer
 t0 = time.time()

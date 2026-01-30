@@ -9,12 +9,12 @@ torchrun --standalone --nproc_per_node=8 -m scripts.base_loss
 import argparse
 from contextlib import nullcontext
 import torch
-from nanochat.checkpoint_manager import load_model
-from nanochat.common import compute_init, print0, compute_cleanup, autodetect_device_type
-from nanochat.dataloader import tokenizing_distributed_data_loader
-from nanochat.tokenizer import get_token_bytes
-from nanochat.loss_eval import evaluate_bpb
-from nanochat.engine import Engine
+from .checkpoint_manager import load_model
+from .common import compute_init, print0, compute_cleanup, autodetect_device_type
+from .dataloader import tokenizing_distributed_data_loader
+from .tokenizer import get_token_bytes
+from .loss_eval import evaluate_bpb
+from .engine import Engine
 
 # CLI arguments
 parser = argparse.ArgumentParser(description="Evaluate loss on train/val splits and sample from model")
@@ -67,7 +67,7 @@ if ddp_rank == 0:
         samples.append(sample_str)
 
 # Log to report
-from nanochat.report import get_report
+from .report import get_report
 get_report().log(section="Base model loss", data=[
     {
         "train bpb": bpb_results["train"],

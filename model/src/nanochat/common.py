@@ -49,12 +49,7 @@ logger = logging.getLogger(__name__)
 
 def get_base_dir():
     # co-locate nanochat intermediates with other cached data in ~/.cache (by default)
-    if os.environ.get("NANOCHAT_BASE_DIR"):
-        nanochat_dir = os.environ.get("NANOCHAT_BASE_DIR")
-    else:
-        home_dir = os.path.expanduser("~")
-        cache_dir = os.path.join(home_dir, ".cache")
-        nanochat_dir = os.path.join(cache_dir, "nanochat")
+    nanochat_dir = os.environ.get("NANOCHAT_BASE_DIR")
     os.makedirs(nanochat_dir, exist_ok=True)
     return nanochat_dir
 
@@ -174,11 +169,20 @@ def compute_init(device_type="cuda"): # cuda|cpu|mps
 
     # Distributed setup: Distributed Data Parallel (DDP), optional, and requires CUDA
     is_ddp_requested, ddp_rank, ddp_local_rank, ddp_world_size = get_dist_info()
-    if is_ddp_requested and device_type == "cuda":
-        device = torch.device("cuda", ddp_local_rank)
-        torch.cuda.set_device(device)  # make "cuda" default to this device
-        dist.init_process_group(backend="nccl", device_id=device)
-        dist.barrier()
+    if is_ddp_requested:
+        if device_type == "cuda":
+            device = torch.device("cuda", ddp_local_rank)
+            torch.cuda.set_device(device)  # make "cuda" default to this device
+            dist.init_process_group(backend="nccl", device_id=device)
+            dist.barrier()
+        elif device_type == "cpu":
+            # Enable distributed training on CPU using Gloo
+            device = torch.device("cpu")
+            dist.init_process_group(backend="gloo")
+            dist.barrier()
+        else:
+            # Fallback for other devices or if DDP is requested on an unsupported device (should essentially behave as single device)
+            device = torch.device(device_type)
     else:
         device = torch.device(device_type) # mps|cpu
 

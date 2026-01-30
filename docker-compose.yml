@@ -8,31 +8,17 @@ services:
     volumes:
       - ./data:/data
       - ./.env:/app/.env
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [ gpu ]
     environment:
       - NANOCHAT_BASE_DIR=/data
-      - NPROC_PER_NODE=8
+      - NPROC_PER_NODE=1
     restart: unless-stopped
-    # rustbpe:
-    #   build:
-    #     context: ./model/rustbpe
-    #     dockerfile: dockerfile
-    #   ports:
-    #     - "8005:8005"
-    #   volumes:
-    #     - ./data:/data
-    #     - ./.env:/app/.env
-    #   # deploy:
-    #   #   resources:
-    #   #     reservations:
-    #   #       devices:
-    #   #         - driver: nvidia
-    #   #           count: all
-    #   #           capabilities: [ gpu ]
-    #   environment:
-    #     - NANOCHAT_BASE_DIR=/data
-    #     - NPROC_PER_NODE=8
-    #   restart: unless-stopped
-
   user-interface:
     build: ./user-interface
     ports:

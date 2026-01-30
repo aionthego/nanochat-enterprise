@@ -170,6 +170,11 @@ export default function Home() {
               </table>
             </div>
           </div>
+
+          {/* Inference Panel */}
+          <div className="md:col-span-3">
+            <InferencePanel />
+          </div>
         </div>
 
         {/* Job Detail / Logs Modal */}
@@ -208,7 +213,7 @@ export default function Home() {
           </div>
         )}
       </div>
-    </main>
+    </main >
   );
 }
 
@@ -242,5 +247,62 @@ function StatusBadge({ status }: { status: string }) {
     <span className={`px-2 py-0.5 rounded text-xs border ${className} capitalize`}>
       {status}
     </span>
+  );
+}
+
+function InferencePanel() {
+  const [prompt, setPrompt] = useState("");
+  const [generatedText, setGeneratedText] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleGenerate = async () => {
+    if (!prompt) return;
+    setLoading(true);
+    setGeneratedText("");
+    try {
+      const res = await fetch(`${API_URL}/inference/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, max_new_tokens: 50 })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setGeneratedText(data.generated_text);
+      } else {
+        alert("Failed to generate");
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="bg-gray-800 p-6 rounded-xl border border-gray-700 shadow-lg">
+      <h2 className="text-xl font-semibold mb-4 text-gray-300">Model Inference</h2>
+      <div className="flex flex-col gap-4">
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder="Enter your prompt here..."
+          className="w-full bg-gray-900 border border-gray-700 rounded-lg p-3 text-white focus:ring-2 focus:ring-blue-500 outline-none placeholder-gray-500"
+          rows={3}
+        />
+        <button
+          onClick={handleGenerate}
+          disabled={loading || !prompt}
+          className="self-end px-6 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-gray-700 disabled:text-gray-500 rounded-lg font-medium transition-colors border border-blue-500/50"
+        >
+          {loading ? "Generating..." : "Generate"}
+        </button>
+        {generatedText && (
+          <div className="bg-black/50 p-4 rounded-lg border border-gray-700 mt-2">
+            <h3 className="text-xs text-gray-500 uppercase mb-2 font-semibold">Result</h3>
+            <p className="font-mono text-green-400 whitespace-pre-wrap text-sm leading-relaxed">{generatedText}</p>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

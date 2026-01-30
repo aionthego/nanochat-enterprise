@@ -3,6 +3,11 @@ import os
 from fastapi import APIRouter, HTTPException
 from .manager import job_manager
 from .config import settings
+import torch
+import random
+from pydantic import BaseModel
+from ..nanochat.checkpoint_manager import load_model, load_model_from_dir
+from ..nanochat.tokenizer import get_tokenizer
 
 router = APIRouter()
 
@@ -25,7 +30,8 @@ def train_tokenizer():
     cmd = [
         sys.executable, "-m", "src.nanochat.tok_train", 
         "--max_chars=2000000000", 
-        "--vocab_size=65536"
+        "--vocab_size=4096",
+        "--input_file=tinyshakespeare/input.txt"
     ]
     job_id = job_manager.submit_job(cmd, "tokenizer_train")
     return {"job_id": job_id, "status": "submitted"}
@@ -37,9 +43,8 @@ def evaluate_tokenizer():
     Train tokenizer: python -m src.nanochat.tok_eval ...
     """
     cmd = [
-        sys.executable, "-m", "src.nanochat.tok_eval", 
-        "--max_chars=2000000000", 
-        "--vocab_size=65536"
+        sys.executable, "-m", "src.nanochat.tok_eval",
+        "--input_file=tinyshakespeare/input.txt"
     ]
     job_id = job_manager.submit_job(cmd, "tokenizer_eval")
     return {"job_id": job_id, "status": "submitted"}
@@ -57,13 +62,16 @@ def run_pretrain(wandb_run: str = "dummy"):
         "torchrun", 
         "--standalone", 
         f"--nproc_per_node={settings.NPROC_PER_NODE}",
-        "-m", "scripts.base_train", 
+        "-m", "src.nanochat.cpu_train", 
         "--", 
-        "--depth=20", 
+        "--depth=1", 
         "--target_param_data_ratio=20", 
-        f"--run={wandb_run}"
+        f"--run={wandb_run}",
+        "--no-compile",
+        "--dataloader_workers=1",
+        "--input_file=tinyshakespeare/input.txt"
     ]
-    job_id = job_manager.submit_job(cmd, "base_train")
+    job_id = job_manager.submit_job(cmd, "cpu_train")
     return {"job_id": job_id, "status": "submitted"}
 
 @router.post("/jobs/midtrain")
@@ -116,3 +124,68 @@ def get_job_status(job_id: str):
 @router.get("/jobs")
 def list_jobs():
     return job_manager.list_jobs()
+
+
+# -----------------------------------------------------------------------------
+# Inference Endpoint
+
+class GenerateRequest(BaseModel):
+    prompt: str
+    max_new_tokens: int = 50
+    temperature: float = 0.8
+    top_k: int = 200
+    seed: int = None # None = random seed
+    model_tag: str = None # optional specific model
+
+# Global cache for the loaded model
+inference_model = None
+inference_tokenizer = None
+
+@router.post("/inference/generate")
+def generate_text(req: GenerateRequest):
+    global inference_model, inference_tokenizer
+    
+    # 1. Lazy load the model
+    if inference_model is None:
+        print("Lazy loading model for inference...")
+        # Ensure base dir is correct for local dev if not set
+        if "NANOCHAT_BASE_DIR" not in os.environ:
+             os.environ["NANOCHAT_BASE_DIR"] = os.path.join(os.getcwd(), "data")
+             
+        device = torch.device("cpu")
+        # Load the latest base model
+        inference_model, inference_tokenizer, _ = load_model("base", device, phase="eval", model_tag=req.model_tag)
+        inference_model.eval()
+        print("Model loaded.")
+
+    # 2. Encode
+    start_ids = inference_tokenizer.encode(req.prompt, prepend="<|bos|>")
+    
+    # 3. Generate
+    # We use the generate() validation logic from cpu_sample.py / gpt.py
+    # But gpt.py generate() yields tokens. We want to collect them.
+    
+    output_ids = []
+    # Use random seed if not specified
+    actual_seed = req.seed if req.seed is not None else random.randint(0, 2**31 - 1)
+    
+    gen = inference_model.generate(
+        start_ids, 
+        max_tokens=req.max_new_tokens, 
+        temperature=req.temperature, 
+        top_k=req.top_k, 
+        seed=actual_seed
+    )
+    
+    for token in gen:
+        output_ids.append(token)
+        
+    # 4. Decode
+    generated_text = inference_tokenizer.decode(output_ids)
+    
+    return {
+        "prompt": req.prompt,
+        "generated_text": generated_text,
+        "full_text": req.prompt + generated_text # simplified (might be slightly off if BOS included)
+    }
+

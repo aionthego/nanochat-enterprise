@@ -2,8 +2,16 @@
 Evaluate compression ratio of the tokenizer.
 """
 
+import os
+import argparse
 from .tokenizer import get_tokenizer, RustBPETokenizer
-from .dataset import parquets_iter_batched
+from .common import get_base_dir
+
+# Parse args
+parser = argparse.ArgumentParser(description='Evaluate tokenizer compression')
+parser.add_argument('--input_file', type=str, default=None, help='Path to a local text file to evaluate on (relative to base_dir)')
+args = parser.parse_args()
+base_dir = get_base_dir()
 
 # Random text I got from a random website this morning
 news_text = r"""
@@ -143,22 +151,35 @@ science_text = r"""
 Photosynthesis is a photochemical energy transduction process in which light-harvesting pigment–protein complexes within the thylakoid membranes of oxygenic phototrophs absorb photons and initiate charge separation at the reaction center, driving the linear electron transport chain from water to NADP⁺ via photosystem II, the cytochrome b₆f complex, and photosystem I, concomitantly generating a trans-thylakoid proton motive force utilized by chloroplastic ATP synthase. The light-dependent reactions produce ATP and NADPH, which fuel the Calvin–Benson–Bassham cycle in the stroma, wherein ribulose-1,5-bisphosphate is carboxylated by ribulose-1,5-bisphosphate carboxylase/oxygenase (RuBisCO) to form 3-phosphoglycerate, subsequently reduced and regenerated through a series of enzymatic steps, enabling net assimilation of CO₂ into triose phosphates and ultimately carbohydrates. This process is tightly regulated by photoprotective mechanisms, redox feedback, and metabolite flux, representing a central biochemical pathway coupling solar energy capture to the biosphere’s primary productivity.
 """.strip()
 
-# The tokenizer was trained on data from earlier shards, so it has seen this data
-train_docs = next(parquets_iter_batched(split="train"))
-train_text = "\n".join(train_docs)
-val_docs = next(parquets_iter_batched(split="val"))
-val_text = "\n".join(val_docs)
-
+# Build the list of texts to evaluate
 all_text = [
     ("news", news_text),
     ("korean", korean_text),
     ("code", code_text),
     ("math", math_text),
     ("science", science_text),
-    ("fwe-train", train_text),
 ]
-if val_text:
-    all_text.append(("fwe-val", val_text))
+
+# Add train/val texts from input_file or parquet
+if args.input_file:
+    # Read from local file
+    input_path = os.path.join(base_dir, args.input_file)
+    with open(input_path, "r", encoding="utf-8") as f:
+        local_text = f.read()
+    all_text.append(("local-file", local_text[:10000]))  # Cap at 10k chars for eval
+else:
+    # Use parquet data
+    from .dataset import parquets_iter_batched
+    try:
+        train_docs = next(parquets_iter_batched(split="train"))
+        train_text = "\n".join(train_docs)
+        all_text.append(("fwe-train", train_text))
+        val_docs = next(parquets_iter_batched(split="val"))
+        val_text = "\n".join(val_docs)
+        if val_text:
+            all_text.append(("fwe-val", val_text))
+    except Exception as e:
+        print(f"Warning: Could not load parquet data: {e}")
 
 # Try out current default compared to GPT-2 and GPT-4 tokenizers
 tokenizer_results = {}
