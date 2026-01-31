@@ -17,6 +17,7 @@ services:
     #           capabilities: [ gpu ]
     environment:
       - NANOCHAT_BASE_DIR=/data
+      - SOURCE_OF_TRUTH=/app/tinyshakespeare
       - NPROC_PER_NODE=1
     restart: unless-stopped
   user-interface:

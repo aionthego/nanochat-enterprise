@@ -1,5 +1,6 @@
 import sys
 import os
+import shutil
 from fastapi import APIRouter, HTTPException
 from .manager import job_manager
 from .config import settings
@@ -8,18 +9,24 @@ import random
 from pydantic import BaseModel
 from ..nanochat.checkpoint_manager import load_model, load_model_from_dir
 from ..nanochat.tokenizer import get_tokenizer
+from ..nanochat.common import get_base_dir
 
 router = APIRouter()
+
 
 @router.post("/jobs/setup")
 def setup_job():
     """
-    Download the dataset: python -m nanochat.dataset -n 8
-    (Note: speedrun.sh does a background download of 240 shards too, we'll keep it simple for now and just do the foreground one or both)
+    Copy source data (e.g., tinyshakespeare/input.txt) to data/base_data/input.txt
+    Runs as a background job via job_manager.
     """
-    # Just the foreground one for now to ensure it works
-    cmd = [sys.executable, "-m", "src.nanochat.dataset", "-n", "8"]
-    job_id = job_manager.submit_job(cmd, "dataset_setup")
+    source_of_truth = os.environ.get("SOURCE_OF_TRUTH", "")
+    cmd = [
+        sys.executable, "-m", "src.nanochat.copy_local",
+        f"--source_dir={source_of_truth}",
+        "--filename=input.txt"
+    ]
+    job_id = job_manager.submit_job(cmd, "copy_local")
     return {"job_id": job_id, "status": "submitted"}
 
 @router.post("/jobs/tokenizer")
@@ -31,7 +38,7 @@ def train_tokenizer():
         sys.executable, "-m", "src.nanochat.tok_train", 
         "--max_chars=2000000000", 
         "--vocab_size=4096",
-        "--input_file=tinyshakespeare/input.txt"
+        "--input_file=base_data/input.txt"
     ]
     job_id = job_manager.submit_job(cmd, "tokenizer_train")
     return {"job_id": job_id, "status": "submitted"}
@@ -44,7 +51,7 @@ def evaluate_tokenizer():
     """
     cmd = [
         sys.executable, "-m", "src.nanochat.tok_eval",
-        "--input_file=tinyshakespeare/input.txt"
+        "--input_file=base_data/input.txt"
     ]
     job_id = job_manager.submit_job(cmd, "tokenizer_eval")
     return {"job_id": job_id, "status": "submitted"}
@@ -69,7 +76,7 @@ def run_pretrain(wandb_run: str = "dummy"):
         f"--run={wandb_run}",
         "--no-compile",
         "--dataloader_workers=1",
-        "--input_file=tinyshakespeare/input.txt"
+        "--input_file=base_data/input.txt"
     ]
     job_id = job_manager.submit_job(cmd, "cpu_train")
     return {"job_id": job_id, "status": "submitted"}
